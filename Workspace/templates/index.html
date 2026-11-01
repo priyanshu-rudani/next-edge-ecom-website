@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Django Page</title>
+</head>
+<body>
+    <h1>Welcome to My Website!</h1>
+    <!-- You can display dynamic data passed from the view using double curly braces -->
+    <p>Hello, {{ user }}!</p> 
+    <p>User role is {{ request.user.role }}!</p> 
+    <p>You are signed in as {{ request.user}}!</p> 
+    
+    {% if messages %}
+    <ul class="messages">
+        {% for message in messages %}
+        <li class="message {{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if user.is_authenticated %}
+    <div class="auth-status">
+        <p>Signed in as <strong>{{ user.get_username }}</strong>.</p>
+        <form method="post" action="{% url 'account_logout' %}">
+        {% csrf_token %}
+        <button type="submit">Log out</button>
+        </form>
+    </div>
+    {% else %}
+    <div class="auth-status">
+        <p>You are not signed in.</p>
+        <a href="{% url 'merchant_login' %}?next={{ request.path|urlencode }}">Log in</a>
+    </div>
+    {% endif %}
+
+        
+
+</body>
+</html>

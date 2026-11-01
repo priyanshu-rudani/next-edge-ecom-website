@@ -5,6 +5,7 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
     "django>=6.1.2",
+    "django-allauth>=65.21.0",
     "dynaconf>=3.3.5",
     "psycopg2>=2.9.13",
     "python-dotenv>=1.2.4",

@@ -35,7 +35,7 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DJANGO_DEBUG")
+DEBUG = True
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -60,16 +60,18 @@ INSTALLED_APPS = [
 
 EXTERNAL_APPS = [
     # Project apps
-    "dashboard_app.core.apps.CoreConfig",
-    "authentication_app.accounts.apps.AccountsConfig",
-    "authentication_app.admin_auth.apps.AdminAuthConfig",
+    "apps.accounts.apps.AccountsConfig",
+    "apps.dashboard.apps.DashboardConfig",
 
 ]
 
-EXTERNAL_DEPENDENCIES = []
+EXTERNAL_DEPENDENCIES = [
+    'allauth',
+    'allauth.account',
+]
 
 INSTALLED_APPS += EXTERNAL_APPS
-# INSTALLED_APPS += EXTERNAL_DEPENDENCIES
+INSTALLED_APPS += EXTERNAL_DEPENDENCIES
 
 
 MIDDLEWARE = [
@@ -80,6 +82,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -87,9 +90,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [
-            
-        ],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -102,10 +103,6 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
-
-
-# defining a custom user model for a project
-AUTH_USER_MODEL = "accounts.User"
 
 
 # Database
@@ -122,24 +119,6 @@ DATABASES = {
     }
 }
 
-
-# Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
-
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
-]
 
 
 # Internationalization
@@ -191,7 +170,7 @@ STATIC_URL = '/static/'
 
 # List of directories where Django will look for static files
 STATICFILES_DIRS = [
-    # os.path.join(BASE_DIR, 'static'), 
+    os.path.join(BASE_DIR, 'static'), 
 ]
 
 # The absolute path to the directory where collectstatic will collect static files for deployment.
@@ -210,3 +189,10 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+
+# Load Accounts App Settings
+try:
+    from apps.accounts.auth_settings import *
+except ImportError:
+    pass

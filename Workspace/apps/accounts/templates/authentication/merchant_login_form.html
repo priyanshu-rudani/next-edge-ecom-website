@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Django Page</title>
+</head>
+<body>
+    <h1>Welcome to Merchant Login Page!</h1>
+    <!-- You can display dynamic data passed from the view using double curly braces -->
+    <p>Hello, {{ user }}!</p> 
+    <p>User role is {{ request.user.role }}!</p> 
+    <br>
+    <br>
+    <br>
+    <h1>Welcome to Login Page!</h1>
+
+    <h2>Login</h2>
+    <form method="POST">
+        {% csrf_token %} <!-- Required for security -->
+
+        {{ form.non_field_errors }}
+        
+        {% for field in form %}
+
+            <div class="fieldWrapper">
+                <br>
+                {{ field.errors }}
+                {{ field.label_tag }} {{ field }}
+                <br>
+            </div>
+        {% endfor %}
+        
+        <br>
+        <button type="submit" class="btn btn-primary">Log In</button>
+    </form>
+
+    <br><hr>
+
+
+
+</body>
+</html>
