@@ -43,4 +43,9 @@ Thumbs.db
 # Logs
 *.log
 
-# migrations/
+# Keep migrations folder and __init__.py, ignore all migration files
+**/migrations/*
+!**/migrations/__init__.py
+
+# Files for Developers
+TODOS
