@@ -1,77 +1,79 @@
 from django.contrib.auth import logout
-from django.contrib.auth.mixins import AccessMixin
-from django.contrib.auth.views import redirect_to_login
-from django.core.exceptions import ImproperlyConfigured, PermissionDenied
-from django.shortcuts import resolve_url
+from django.contrib.auth.mixins import AccessMixin, PermissionRequiredMixin
+from django.core.exceptions import ImproperlyConfigured
 
-from .decorators import has_role
+from .permissions import has_any_group, normalize_permissions
 
 
-
-class DashboardAccessMixin(AccessMixin):
+class DashboardAccessMixin(PermissionRequiredMixin):
     """
-    Layered access control for dashboard views. Checks run in this order:
+    Layered access control for dashboard views built on Django's
+    `PermissionRequiredMixin`:
 
-    1. Authentication: anonymous users are redirected to `login_url`.
-    2. Active account: inactive users are logged out and redirected.
-    3. Role: the user's role must be in `allowed_roles`.
-    4. Feature permission: the user must have every permission in `required_permissions`.
-    5. Denied access by an authenticated user raises PermissionDenied (403).
-
-    Usage:
-        class MerchantDashboardView(DashboardAccessMixin, TemplateView):
-            template_name = "merchant/dashboard.html"
-            allowed_roles = {MERCHANT_ROLE, ACCESS_ROLE}
-            required_permissions = ("orders.view_order",)
+    1. Anonymous users are redirected to `login_url`.
+    2. Inactive authenticated users are logged out and redirected to `login_url`.
+    3. Authenticated active users without `permission_required` /
+       `required_permissions` receive 403 PermissionDenied.
     """
 
-    login_url = "merchant_login"  # URL name or path; resolved with reverse()
-    allowed_roles = frozenset()
-    required_permissions = ()  # e.g. ("orders.view_order", "orders.change_order")
-    permission_denied_message = ""
+    login_url = "merchant_login"
+    required_permissions = ()
+    permission_denied_message = (
+        "You do not have the required permission to access this page."
+    )
 
-    def dispatch(self, request, *args, **kwargs):
-        if not self.allowed_roles:
+    def get_permission_required(self):
+        if self.permission_required:
+            return super().get_permission_required()
+        perms = normalize_permissions(self.required_permissions)
+        if not perms:
             raise ImproperlyConfigured(
-                f"{self.__class__.__name__} must set allowed_roles."
+                f"{self.__class__.__name__} must set permission_required or required_permissions."
             )
+        return perms
 
-        user = request.user
-
-        # 1. Authentication
-        if not user.is_authenticated:
-            return self.handle_no_permission()
-
-        # 2. Active account
-        if not user.is_active:
-            logout(request)  # clears the session, so request.user becomes anonymous
-            self.permission_denied_message = "Your account is disabled. Contact support team."
-            return self.handle_no_permission()
-
-        # 3. Role authorization
-        if not has_role(user, self.allowed_roles):
-            self.permission_denied_message = "Your account role does not allow access to this dashboard."
-            return self.handle_no_permission()
-
-        # 4. Feature permissions (an empty tuple always passes)
-        if not user.has_perms(self.required_permissions):
-            self.permission_denied_message = "You do not have the required permission to access this page."
-            return self.handle_no_permission()
-
-        # 5. All checks passed
-        return super().dispatch(request, *args, **kwargs)
+    def has_permission(self):
+        user = self.request.user
+        if user.is_authenticated and not user.is_active:
+            logout(self.request)
+            self.permission_denied_message = (
+                "Your account is disabled. Contact support team."
+            )
+            return False
+        return super().has_permission()
 
     def handle_no_permission(self):
-        """Single place for denial responses."""
-        request = self.request
+        if self.request.user.is_authenticated:
+            self.raise_exception = True
+        return super().handle_no_permission()
 
-        if not request.user.is_authenticated:
-            return redirect_to_login(
-                request.get_full_path(),
-                resolve_url(self.get_login_url()),
-                self.get_redirect_field_name(),
+
+class GroupRequiredMixin(AccessMixin):
+    """
+    CBV mixin built on Django's `AccessMixin` requiring membership in at least
+    one group in `required_groups`.
+    """
+
+    login_url = "merchant_login"
+    required_groups = ()
+    permission_denied_message = "You do not have access to this page."
+
+    def get_required_groups(self):
+        groups = tuple(g for g in (self.required_groups or ()) if g)
+        if not groups:
+            raise ImproperlyConfigured(
+                f"{self.__class__.__name__} must set required_groups."
             )
+        return groups
 
-        raise PermissionDenied(self.get_permission_denied_message())
-
-    
+    def dispatch(self, request, *args, **kwargs):
+        required = self.get_required_groups()
+        user = request.user
+        if not user.is_authenticated:
+            return self.handle_no_permission()
+        if not (user.is_active and user.is_superuser) and not has_any_group(
+            user, required
+        ):
+            self.raise_exception = True
+            return self.handle_no_permission()
+        return super().dispatch(request, *args, **kwargs)

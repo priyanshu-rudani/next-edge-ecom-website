@@ -3,9 +3,9 @@ from django.shortcuts import redirect
 
 from allauth.account.views import LoginView
 
-from .auth_settings import DASHBOARD_ACCESS_ROLES
+from .auth_settings import DASHBOARD_ACCESS_PERMISSIONS
 from .forms import MerchantLoginForm
-from .decorators import has_role
+from .decorators import has_permissions
 
 
 
@@ -20,7 +20,7 @@ class MerchantLoginView(LoginView):
         user = request.user
 
         if user.is_authenticated:
-            if has_role(user, DASHBOARD_ACCESS_ROLES):
+            if has_permissions(user, DASHBOARD_ACCESS_PERMISSIONS):
                 return redirect(self.get_success_url())
 
             return redirect("site_home")

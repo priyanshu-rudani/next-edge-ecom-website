@@ -43,4 +43,9 @@ LOGOUT_REDIRECT_URL = '/'
 ACCOUNT_SIGNUP_FIELDS = ['username*', 'email*', 'password1*', 'password2*']
 
 
-DASHBOARD_ACCESS_ROLES = ['merchant', 'staff', 'admin']
+try:
+    from apps.accounts.permission_settings import PermissionCode
+    DASHBOARD_ACCESS_PERMISSIONS = (PermissionCode.DASHBOARD_VIEW,)
+except ImportError:
+    DASHBOARD_ACCESS_PERMISSIONS = ()
+    pass

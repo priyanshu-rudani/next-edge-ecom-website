@@ -15,7 +15,6 @@ class CustomUserAdmin(UserAdmin):
         "email",
         "first_name",
         "last_name",
-        "role",
         "is_staff",
         "is_active",
         "is_superuser",
@@ -33,7 +32,6 @@ class CustomUserAdmin(UserAdmin):
 
     # Filters displayed in the sidebar
     list_filter = (
-        "role",
         "is_staff",
         "is_active",
         "is_superuser",

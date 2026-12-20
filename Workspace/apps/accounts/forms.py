@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 
 from allauth.account.forms import LoginForm
 
-from .decorators import has_role
+from .decorators import has_permissions
 
 
 
@@ -41,11 +41,11 @@ class MerchantLoginForm(LoginForm):
 
         user = getattr(self, "user", None)
         try:
-            from .auth_settings import DASHBOARD_ACCESS_ROLES
-        except:
-            DASHBOARD_ACCESS_ROLES = {}
+            from .auth_settings import DASHBOARD_ACCESS_PERMISSIONS
+        except ImportError:
+            DASHBOARD_ACCESS_PERMISSIONS = ()
 
-        if user and not has_role(user, DASHBOARD_ACCESS_ROLES):
+        if user and not has_permissions(user, DASHBOARD_ACCESS_PERMISSIONS):
             raise ValidationError(
                 "The username and/or password you specified are not correct."
             )

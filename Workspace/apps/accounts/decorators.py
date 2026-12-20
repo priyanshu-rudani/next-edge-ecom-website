@@ -1,49 +1,65 @@
-
 from functools import wraps
 
-from django.contrib.auth.views import redirect_to_login
+from django.contrib.auth.decorators import (
+    login_required,
+    permission_required as django_permission_required,
+)
 from django.core.exceptions import PermissionDenied
-from django.urls import reverse
+from django.urls import reverse_lazy
+
+from .permissions import has_any_group, has_permissions, normalize_permissions
+
+__all__ = [
+    "group_required",
+    "has_permissions",
+    "permission_required",
+]
 
 
-
-# Function that return true if user has following role
-def has_role(user, allowed_roles):
-    """True if the user is active and has an allowed role, or is a superuser."""
-    return (
-        user.is_active
-        and (user.is_superuser or getattr(user, "role", None) in allowed_roles)
-    )
-
-
-def role_required(*roles, login_url_name="merchant_login"):
+def permission_required(*permissions, login_url_name="merchant_login"):
     """
-    Anonymous users are redirected to the named login URL (default: merchant_login),
-    with ?next= set to the requested page.
-    Authenticated users without one of `roles` get a 403.
+    View decorator reusing Django's `login_required` and `permission_required`.
 
-    Usage:
-        @role_required("merchant", "manager")
-        def dashboard(request): ...
-
-        @role_required("merchant", login_url_name="admin_login")
-        def admin_reports(request): ...
+    - Anonymous users are redirected to `login_url_name` with `?next=`.
+    - Authenticated users missing any required permission receive 403 PermissionDenied.
     """
-    if not roles:
-        raise ValueError("role_required needs at least one role.")
-    allowed = frozenset(roles)
+    required = normalize_permissions(permissions)
+    if not required:
+        raise ValueError("permission_required needs at least one permission.")
+
+    login_decorator = login_required(login_url=reverse_lazy(login_url_name))
+    perm_decorator = django_permission_required(required, raise_exception=True)
+
+    def decorator(view_func):
+        return login_decorator(perm_decorator(view_func))
+
+    return decorator
+
+
+def group_required(*groups, login_url_name="merchant_login"):
+    """
+    View decorator reusing Django's `login_required` to require membership
+    in at least one of `groups`.
+
+    - Anonymous users are redirected to `login_url_name` with `?next=`.
+    - Authenticated users outside `groups` receive 403 PermissionDenied.
+    """
+    required_groups = tuple(g for g in groups if g)
+    if not required_groups:
+        raise ValueError("group_required needs at least one group.")
+
+    login_decorator = login_required(login_url=reverse_lazy(login_url_name))
 
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            if not request.user.is_authenticated:
-                return redirect_to_login(
-                    request.get_full_path(),
-                    login_url=reverse(login_url_name),
-                )
-            if not has_role(request.user, allowed):
+            user = request.user
+            if not (user.is_active and user.is_superuser) and not has_any_group(
+                user, required_groups
+            ):
                 raise PermissionDenied
             return view_func(request, *args, **kwargs)
-        return wrapper
+
+        return login_decorator(wrapper)
 
     return decorator
